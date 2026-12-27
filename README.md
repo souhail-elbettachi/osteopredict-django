@@ -1,260 +1,53 @@
-# osteopredict-django
-🩺 OsteoPredict – Osteoprosis Risk Prediction Platform
+# OsteoPredict
 
-OsteoPredict is a web-based medical decision support system that predicts the risk of Osteoprosis using machine learning models trained on the Pima Indians Diabetes Dataset.
+Application Django qui estime un risque d'ostéoporose à partir d'un questionnaire, avec un
+espace médecin et un espace patient.
 
-The application allows healthcare professionals to:
+> **Projet académique.** Ce n'est pas un dispositif médical et il ne remplace pas un diagnostic.
 
-manage patient records
+> Ma version du projet réalisé en équipe avec Ali Nouar et Mohamed Bakkouri.
+> Dépôt d'origine : [Ali9104/osteopredict-django](https://github.com/Ali9104/osteopredict-django).
+> L'historique Git conserve les commits de chacun.
 
-run osteoprosis risk predictions
+## Fonctionnalités
 
-store prediction history
+- **Médecin** : créer ses patients, consulter leurs analyses, rédiger ou modifier un traitement
+- **Patient** : répondre au questionnaire, voir ses résultats et l'avis de son médecin
+- Quatre modèles au choix : CatBoost (par défaut), XGBoost, Random Forest, régression logistique
+- Cloisonnement : un patient ne voit que ses résultats, un médecin que ses patients
 
-analyze patient data through a dashboard
+## Changements dans cette version
 
-The system integrates Machine Learning models with a Django web application to create a complete predictive analytics platform.
+- Contrôle d'accès ajouté aux résultats et aux traitements
+- « Aucune maladie » et « aucun médicament » ne sont plus comptés comme des facteurs de risque
+- Correction d'une boucle de redirection pour les comptes sans profil
+- Base de données, clé secrète et environnement virtuel retirés du dépôt et de son historique
+- Tests automatiques et intégration continue
 
-🚀 Features
-👤 Authentication System
+## Installation (Python 3.12 ou plus)
 
-Doctors can securely log in to access their patient records.
+    git clone https://github.com/souhail-elbettachi/osteopredict-django.git
+    cd osteopredict-django
+    python -m venv .venv
+    source .venv/bin/activate        # Windows : .venv\Scripts\activate
+    pip install -r requirements.txt
+    python manage.py migrate
+    python manage.py createsuperuser
+    python manage.py runserver
 
-🧑‍⚕️ Patient Management
+Dans http://127.0.0.1:8000/admin/, créer un « User profile » avec le rôle « Médecin » pour ce
+compte. Il peut ensuite ajouter des patients depuis l'application.
 
-Doctors can:
+En production, définir `DJANGO_DEBUG=0`, `DJANGO_SECRET_KEY` et `DJANGO_ALLOWED_HOSTS`.
 
-create new patients
+## Tests
 
-view patient details
+    python manage.py test
 
-manage patient records
+## Limites
 
-🤖 Machine Learning Predictions
-
-The application uses multiple trained ML models:
-
-Logistic Regression
-
-Random Forest
-
-Neural Network (MLP)
-
-These models predict whether a patient is Diabetic or Healthy based on medical features.
-
-📊 Dashboard Analytics
-
-The dashboard provides:
-
-total patients
-
-total tests performed
-
-diabetic vs healthy distribution
-
-average patient age
-
-recent diagnostic results
-
-📜 Prediction History
-
-All predictions are stored in the database and linked to specific patients.
-
-This allows doctors to review past diagnostic results.
-
-🧠 Machine Learning Models
-
-The models were trained using the Pima Indians Diabetes Dataset.
-
-Input features include:
-
-Pregnancies
-
-Glucose
-
-Blood Pressure
-
-Skin Thickness
-
-Insulin
-
-BMI
-
-Diabetes Pedigree Function
-
-Age
-
-Additional engineered features were also used:
-
-Glucose × BMI
-
-Glucose × Age
-
-BMI × Age
-
-Pregnancies × Age
-
-Insulin × Glucose
-
-DPF × Age
-
-The trained models are stored as serialized files:
-
-predictor/ml_model/
-├── LR.joblib
-├── RF.joblib
-└── NN.joblib
-🏗️ Project Architecture
-diabetes-prediction-django/
-│
-├── predictor/
-│   ├── ml_model/
-│   │   ├── LR.joblib
-│   │   ├── RF.joblib
-│   │   └── NN.joblib
-│   │
-│   ├── templates/
-│   │   └── predictor/
-│   │       ├── dashboard.html
-│   │       ├── history.html
-│   │       ├── patient_detail.html
-│   │       ├── patient_form.html
-│   │       ├── patient_list.html
-│   │       └── login.html
-│   │
-│   ├── static/
-│   │   └── predictor/css/style.css
-│   │
-│   ├── models.py
-│   ├── views.py
-│   ├── forms.py
-│   └── urls.py
-│
-├── webapp/
-│   ├── settings.py
-│   ├── urls.py
-│   └── wsgi.py
-│
-├── db.sqlite3
-├── manage.py
-└── README.md
-⚙️ Installation
-1️⃣ Clone the repository
-git clone https://github.com/your-repo/mediPredict.git
-cd mediPredict
-2️⃣ Create virtual environment
-python -m venv venv
-
-Activate:
-
-Windows
-
-venv\Scripts\activate
-
-Linux / Mac
-
-source venv/bin/activate
-3️⃣ Install dependencies
-pip install -r requirements.txt
-4️⃣ Run migrations
-python manage.py makemigrations
-python manage.py migrate
-5️⃣ Create admin user
-python manage.py createsuperuser
-6️⃣ Run the server
-python manage.py runserver
-
-Open in browser:
-
-http://127.0.0.1:8000
-🔐 Login
-
-Use the credentials created with:
-
-python manage.py createsuperuser
-🗄️ Database
-
-The project currently uses:
-
-SQLite
-
-db.sqlite3
-
-All patients and predictions are stored locally.
-
-For production, a server-based database such as PostgreSQL is recommended.
-
-📊 Workflow
-
-Doctor logs into the system
-
-Doctor creates a new patient
-
-Doctor enters medical data
-
-Machine learning models generate predictions
-
-Results are stored in the database
-
-The patient's diagnostic history is updated
-
-Analytics are displayed in the dashboard
-
-🛠️ Technologies Used
-Backend
-
-Python
-
-Django
-
-Machine Learning
-
-Scikit-learn
-
-Pandas
-
-Joblib
-
-Frontend
-
-HTML
-
-CSS
-
-Chart.js
-
-Database
-
-SQLite
-
-📌 Future Improvements
-
-Possible improvements include:
-
-multi-user medical roles
-
-patient authentication
-
-PostgreSQL database
-
-REST API integration
-
-improved data visualization
-
-model explainability (SHAP / LIME)
-
-⚠️ Disclaimer
-
-This application is for educational purposes only.
-
-The predictions generated by the system do not replace professional medical diagnosis.
-
-👨‍💻 Authors
-
-Developed as part of a Machine Learning / Big Data academic project.
-
-Team members:
-
-Ali
-
-Souhail
+- **L'âge domine les prédictions.** Pour un profil de 30 ans sans aucun facteur de risque,
+  CatBoost renvoie environ 93 %, contre 40 % pour la régression logistique. Les probabilités
+  ne sont donc pas interprétables cliniquement.
+- Les modèles viennent d'un jeu de données public Kaggle, sans validation sur des patients réels.
+- Le code d'entraînement n'est pas dans ce dépôt : seuls les modèles entraînés sont fournis.

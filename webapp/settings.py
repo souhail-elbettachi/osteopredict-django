@@ -2,15 +2,23 @@
 Django settings for webapp project.
 """
 
+import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-7ye@tl#k#nn*)^if$pe_iu=kyl=!z%3))o968b+aud&3xf#_su'
+# Développement par défaut ; en production, définir DJANGO_DEBUG=0 et DJANGO_SECRET_KEY.
+DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
 
-DEBUG = True
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured('DJANGO_SECRET_KEY est obligatoire quand DJANGO_DEBUG=0.')
+    SECRET_KEY = 'cle-de-developpement-uniquement'
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [h for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -65,14 +73,13 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
-LANGUAGE_CODE = 'en-us'
-TIME_ZONE = 'UTC'
+LANGUAGE_CODE = 'fr'
+TIME_ZONE = 'Africa/Casablanca'
 USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
 
-# FIX: LOGIN_REDIRECT_URL était défini deux fois — valeur dupliquée supprimée.
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'

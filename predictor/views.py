@@ -1,4 +1,6 @@
 import os
+from functools import lru_cache, wraps
+
 import joblib
 import pandas as pd
 from django.conf import settings
@@ -6,8 +8,9 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.db import transaction
 from django.shortcuts import render, redirect, get_object_or_404
-from .models import Patient, OsteoporosisPrediction, Treatment, UserProfile
+from .models import Patient, OsteoporosisPrediction, UserProfile
 from .forms import PatientForm, TreatmentForm, OsteoporosisPredictionForm
 
 MODEL_DIR = os.path.join(settings.BASE_DIR, "predictor", "ml_model")
@@ -19,6 +22,7 @@ MODEL_FILES = {
     "lr":  "LogisticRegression_osteoporosis.pkl",
 }
 
+@lru_cache(maxsize=None)
 def load_model(model_key):
     filename = MODEL_FILES.get(model_key)
     path = os.path.join(MODEL_DIR, filename)
@@ -26,7 +30,12 @@ def load_model(model_key):
         raise FileNotFoundError(f"Fichier modèle introuvable : {path}")
     return joblib.load(path)
 
+# Pendant l'entraînement, l'absence d'antécédent (« None ») a été encodée « Unknown ».
+CHAMPS_AVEC_NONE = ("Alcohol_Consumption", "Medical_Conditions", "Medications")
+
+
 def build_input_dataframe(data):
+    data = {**data, **{c: "Unknown" for c in CHAMPS_AVEC_NONE if data[c] == "None"}}
     df = pd.DataFrame([{
         "Age": int(data["Age"]),
         "Gender": data["Gender"],
@@ -68,13 +77,13 @@ def get_user_role(user):
 
 def require_role(role):
     def decorator(view_func):
+        @wraps(view_func)
         def wrapper(request, *args, **kwargs):
             if not request.user.is_authenticated:
                 return redirect('login')
             if get_user_role(request.user) != role:
                 return redirect('home')
             return view_func(request, *args, **kwargs)
-        wrapper.__name__ = view_func.__name__
         return wrapper
     return decorator
 
@@ -87,10 +96,11 @@ def home(request):
     role = get_user_role(request.user)
     if role == 'doctor':
         return redirect('doctor_dashboard')
-    return redirect('patient_dashboard')
+    if role == 'patient' and Patient.objects.filter(user=request.user).exists():
+        return redirect('patient_dashboard')
+    return render(request, 'predictor/patient_no_profile.html')
 
 @require_role('doctor')
-@login_required
 def doctor_dashboard(request):
     patients = Patient.objects.filter(doctor=request.user)
     recent_predictions = OsteoporosisPrediction.objects.filter(patient__doctor=request.user).order_by('-created_at')[:5]
@@ -102,42 +112,39 @@ def doctor_dashboard(request):
     return render(request, 'predictor/doctor_dashboard.html', context)
 
 @require_role('doctor')
-@login_required
 def patient_list(request):
     patients = Patient.objects.filter(doctor=request.user)
     return render(request, 'predictor/patient_list.html', {'patients': patients})
 
 @require_role('doctor')
-@login_required
 def patient_detail(request, patient_id):
     patient = get_object_or_404(Patient, id=patient_id, doctor=request.user)
     predictions = patient.osteo_predictions.all().order_by('-created_at')
     return render(request, 'predictor/patient_detail.html', {'patient': patient, 'predictions': predictions})
 
 @require_role('doctor')
-@login_required
 def add_patient(request):
     if request.method == 'POST':
         form = PatientForm(request.POST)
         if form.is_valid():
-            user = User.objects.create_user(
-                username=form.cleaned_data['username'],
-                password=form.cleaned_data['password'],
-                first_name=form.cleaned_data['first_name'],
-                last_name=form.cleaned_data['last_name']
-            )
-            UserProfile.objects.create(user=user, role='patient')
-            patient = form.save(commit=False)
-            patient.doctor = request.user
-            patient.user = user
-            patient.save()
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=form.cleaned_data['username'],
+                    password=form.cleaned_data['password'],
+                    first_name=form.cleaned_data['first_name'],
+                    last_name=form.cleaned_data['last_name']
+                )
+                UserProfile.objects.create(user=user, role='patient')
+                patient = form.save(commit=False)
+                patient.doctor = request.user
+                patient.user = user
+                patient.save()
             return redirect('patient_list')
     else:
         form = PatientForm()
     return render(request, 'predictor/patient_form.html', {'form': form})
 
 @require_role('patient')
-@login_required
 def patient_dashboard(request):
     patient = get_object_or_404(Patient, user=request.user)
     
@@ -157,7 +164,6 @@ def patient_dashboard(request):
     })
 
 @require_role('patient')
-@login_required
 def take_test(request):
     patient = get_object_or_404(Patient, user=request.user)
     if request.method == 'POST':
@@ -193,38 +199,38 @@ def take_test(request):
             )
             return redirect('test_result', prediction_id=prediction.id)
     else:
-        form = OsteoporosisPredictionForm(initial={'Age': patient.age, 'Gender': patient.gender})
+        genre = {'Femme': 'Female', 'Homme': 'Male'}.get(patient.gender)
+        form = OsteoporosisPredictionForm(initial={'Age': patient.age, 'Gender': genre})
     return render(request, 'predictor/take_test.html', {'form': form})
 
 @require_role('patient')
-@login_required
 def test_result(request, prediction_id):
-    prediction = get_object_or_404(OsteoporosisPrediction.objects.select_related('treatment'), id=prediction_id)
+    prediction = get_object_or_404(
+        OsteoporosisPrediction.objects.select_related('treatment'),
+        id=prediction_id,
+        patient__user=request.user,
+    )
     return render(request, 'predictor/test_result.html', {'prediction': prediction})
+
 @require_role('doctor')
-@login_required
 def add_treatment(request, prediction_id):
-    prediction = get_object_or_404(OsteoporosisPrediction, id=prediction_id)
-    patient = prediction.patient 
+    prediction = get_object_or_404(
+        OsteoporosisPrediction, id=prediction_id, patient__doctor=request.user
+    )
+    patient = prediction.patient
+    # Une analyse a au plus un traitement : le formulaire modifie celui qui existe déjà.
+    form = TreatmentForm(request.POST or None, instance=getattr(prediction, 'treatment', None))
 
-    if request.method == 'POST':
-        form = TreatmentForm(request.POST)
-        if form.is_valid():
-            treatment = form.save(commit=False)
-            
-            treatment.prediction = prediction
-            treatment.patient = patient
-            treatment.doctor = request.user 
-            
-            treatment.save()
-            messages.success(request, "Le traitement a été ajouté avec succès.")
-            return redirect('patient_detail', patient_id=patient.id)
-    else:
-        form = TreatmentForm()
-    
+    if request.method == 'POST' and form.is_valid():
+        treatment = form.save(commit=False)
+        treatment.prediction = prediction
+        treatment.doctor = request.user
+        treatment.save()
+        messages.success(request, "Le traitement a été enregistré.")
+        return redirect('patient_detail', patient_id=patient.id)
+
     return render(request, 'predictor/treatment_form.html', {
-        'form': form, 
+        'form': form,
         'prediction': prediction,
-        'patient': patient
+        'patient': patient,
     })
-
