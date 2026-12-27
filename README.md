@@ -8,6 +8,9 @@ espace médecin et un espace patient.
 > Ma version du projet réalisé en équipe avec Ali Nouar et Mohamed Bakkouri.
 > Dépôt d'origine : [Ali9104/osteopredict-django](https://github.com/Ali9104/osteopredict-django).
 > L'historique Git conserve les commits de chacun.
+>
+> **Ma partie :** l'interface web (pages médecin et patient, tableaux de bord, questionnaire, résultats,
+> styles) et une partie des vues Django.
 
 ## Fonctionnalités
 
