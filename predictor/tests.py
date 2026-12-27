@@ -78,6 +78,12 @@ class AccesTests(TestCase):
         for nom in ('doctor_dashboard', 'patient_list', 'add_patient'):
             self.assertEqual(self.client.get(reverse(nom)).status_code, 200)
 
+    def test_compteur_de_risques_eleves(self):
+        analyse = self.passer_test()
+        OsteoporosisPrediction.objects.filter(pk=analyse.pk).update(probability=80)
+        self.client.force_login(self.medecin)
+        self.assertEqual(self.client.get(reverse('doctor_dashboard')).context['high_risk'], 1)
+
     def test_creation_d_un_patient(self):
         self.client.force_login(self.medecin)
         self.client.post(reverse('add_patient'), {

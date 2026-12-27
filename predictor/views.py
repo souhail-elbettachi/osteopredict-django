@@ -106,6 +106,8 @@ def doctor_dashboard(request):
     recent_predictions = OsteoporosisPrediction.objects.filter(patient__doctor=request.user).order_by('-created_at')[:5]
     context = {
         'total_patients': patients.count(),
+        # 35 % : seuil du niveau « Risque élevé » dans OsteoporosisPrediction.risk_level
+        'high_risk': patients.filter(osteo_predictions__probability__gte=35).distinct().count(),
         'recent_predictions': recent_predictions,
         'patients': patients[:6],
     }

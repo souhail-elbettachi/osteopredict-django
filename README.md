@@ -1,5 +1,7 @@
 # OsteoPredict
 
+[![tests](https://github.com/souhail-elbettachi/osteopredict-django/actions/workflows/tests.yml/badge.svg)](https://github.com/souhail-elbettachi/osteopredict-django/actions/workflows/tests.yml)
+
 Application Django qui estime un risque d'ostéoporose à partir d'un questionnaire, avec un
 espace médecin et un espace patient.
 
@@ -11,6 +13,8 @@ espace médecin et un espace patient.
 >
 > **Ma partie :** l'interface web (pages médecin et patient, tableaux de bord, questionnaire, résultats,
 > styles) et une partie des vues Django.
+
+![Espace médecin avec des patients fictifs](docs/images/espace-medecin.png)
 
 ## Fonctionnalités
 
