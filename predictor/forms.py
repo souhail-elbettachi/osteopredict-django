@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
 from .models import Patient, Treatment
 
 class PatientForm(forms.ModelForm):
@@ -26,6 +27,11 @@ class PatientForm(forms.ModelForm):
         if User.objects.filter(username=username).exists():
             raise forms.ValidationError("Ce nom d'utilisateur est déjà pris.")
         return username
+
+    def clean_password(self):
+        password = self.cleaned_data['password']
+        validate_password(password)
+        return password
 
 
 class TreatmentForm(forms.ModelForm):
